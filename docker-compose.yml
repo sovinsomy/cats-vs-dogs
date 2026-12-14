@@ -1,0 +1,41 @@
+# Cats vs Dogs (Node.js) + MongoDB
+services:
+  web:
+    image: sovinsomy/cats-vs-dogs:v2
+    build:
+      context: .
+      args:
+        APP_VERSION: v2
+    container_name: catsdogs-web
+    ports:
+      - "3000:3000"
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      APP_ENV: docker-compose
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - catsdogs-net
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    container_name: catsdogs-mongo
+    volumes:
+      - mongo-data:/data/db          # persistent storage for votes
+    networks:
+      - catsdogs-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  catsdogs-net:
+    driver: bridge
+
+volumes:
+  mongo-data:

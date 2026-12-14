@@ -1,0 +1,20 @@
+# Prometheus scrape configuration (Prometheus Operator): scrape /metrics of the Cats vs Dogs service.
+# The app exposes metrics through the prom-client exporter library; Kubernetes metrics come from
+# kube-state-metrics, node-exporter and cAdvisor (installed with kube-prometheus-stack).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cats-vs-dogs
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [default]
+  selector:
+    matchLabels:
+      app: cats-vs-dogs
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

@@ -1,0 +1,22 @@
+# helm upgrade monitoring prometheus-community/kube-prometheus-stack -n monitoring --reuse-values -f monitoring/alertmanager-values.yaml
+alertmanager:
+  enabled: true
+  config:
+    global:
+      resolve_timeout: 2m
+    route:
+      receiver: "null"
+      group_by: [alertname]
+      group_wait: 10s
+      group_interval: 30s
+      repeat_interval: 5m
+      routes:
+        - receiver: ops-team
+          matchers:
+            - team = "operations"
+    receivers:
+      - name: "null"
+      - name: ops-team
+        webhook_configs:
+          - url: http://alert-receiver.monitoring.svc:8080/alerts
+            send_resolved: true

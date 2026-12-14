@@ -1,0 +1,28 @@
+# One-time background task: seed initial votes and print a results report
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cats-vs-dogs-seed-votes
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: sovinsomy/cats-vs-dogs:v2
+          command: ["node", "-e"]
+          args:
+            - |
+              const base = 'http://cats-vs-dogs';
+              (async () => {
+                for (const a of ['cats','cats','dogs']) {
+                  await fetch(base + '/vote/' + a, { method: 'POST', headers: { accept: 'application/json' } });
+                }
+                const r = await (await fetch(base + '/api/results')).json();
+                console.log('Seed job completed. Current results:', JSON.stringify(r));
+              })().catch(e => { console.error(e); process.exit(1); });
+          resources:
+            requests: { cpu: 50m, memory: 32Mi }
+            limits: { cpu: 100m, memory: 64Mi }

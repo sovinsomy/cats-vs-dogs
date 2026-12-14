@@ -1,0 +1,43 @@
+# "Operations team" notification endpoint: logs every alert Alertmanager sends.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: alert-receiver }
+  template:
+    metadata:
+      labels: { app: alert-receiver }
+    spec:
+      containers:
+        - name: receiver
+          image: sovinsomy/cats-vs-dogs:v2
+          command: ["node", "-e"]
+          args:
+            - |
+              require('http').createServer((req, res) => {
+                let body = '';
+                req.on('data', c => body += c);
+                req.on('end', () => {
+                  try {
+                    const p = JSON.parse(body);
+                    for (const a of p.alerts) {
+                      console.log(`[NOTIFICATION to operations team] ${a.status.toUpperCase()} ${a.labels.alertname} severity=${a.labels.severity} - ${a.annotations.summary} (startsAt ${a.startsAt})`);
+                    }
+                  } catch (e) { console.log(body); }
+                  res.end('ok');
+                });
+              }).listen(8080, () => console.log('alert receiver listening on 8080'));
+          ports: [{ containerPort: 8080 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alert-receiver
+  namespace: monitoring
+spec:
+  selector: { app: alert-receiver }
+  ports: [{ port: 8080, targetPort: 8080 }]

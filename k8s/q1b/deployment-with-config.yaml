@@ -1,0 +1,51 @@
+# Same Deployment, now reading configuration from the ConfigMap and credentials from the Secret
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cats-vs-dogs
+  labels:
+    app: cats-vs-dogs
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: cats-vs-dogs
+  template:
+    metadata:
+      labels:
+        app: cats-vs-dogs
+    spec:
+      containers:
+        - name: cats-vs-dogs
+          image: sovinsomy/cats-vs-dogs:v2
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: cats-vs-dogs-config        # non-sensitive settings
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: cats-vs-dogs-db-secret
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cats-vs-dogs-db-secret
+                  key: DB_PASSWORD
+          volumeMounts:
+            - name: db-credentials             # secret also mounted read-only as files
+              mountPath: /etc/secrets
+              readOnly: true
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+      volumes:
+        - name: db-credentials
+          secret:
+            secretName: cats-vs-dogs-db-secret

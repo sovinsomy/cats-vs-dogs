@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cats-vs-dogs-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+data:
+  cats-vs-dogs.json: |
+    {
+      "uid": "cats-vs-dogs",
+      "title": "Cats vs Dogs - Application Monitoring",
+      "time": { "from": "now-30m", "to": "now" },
+      "refresh": "10s",
+      "schemaVersion": 39,
+      "panels": [
+        {
+          "type": "stat", "title": "Available Pods",
+          "gridPos": { "x": 0, "y": 0, "w": 6, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(kube_deployment_status_replicas_available{namespace=\"default\",deployment=\"cats-vs-dogs\"})", "refId": "A" }],
+          "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 1 } ] } } }
+        },
+        {
+          "type": "timeseries", "title": "Pod Availability (available vs desired)",
+          "gridPos": { "x": 6, "y": 0, "w": 18, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum(kube_deployment_status_replicas_available{namespace=\"default\",deployment=\"cats-vs-dogs\"})", "legendFormat": "available", "refId": "A" },
+            { "expr": "sum(kube_deployment_spec_replicas{namespace=\"default\",deployment=\"cats-vs-dogs\"})", "legendFormat": "desired", "refId": "B" }
+          ]
+        },
+        {
+          "type": "timeseries", "title": "CPU Usage (cores) per Pod",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 9 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"default\",pod=~\"cats-vs-dogs-.*\",container=\"cats-vs-dogs\"}[1m])) by (pod)", "legendFormat": "{{pod}}", "refId": "A" }]
+        },
+        {
+          "type": "timeseries", "title": "Memory Usage per Pod",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 9 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [{ "expr": "sum(container_memory_working_set_bytes{namespace=\"default\",pod=~\"cats-vs-dogs-.*\",container=\"cats-vs-dogs\"}) by (pod)", "legendFormat": "{{pod}}", "refId": "A" }]
+        },
+        {
+          "type": "timeseries", "title": "HTTP Request Rate (req/s)",
+          "gridPos": { "x": 0, "y": 17, "w": 24, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(rate(http_requests_total{namespace=\"default\",service=\"cats-vs-dogs\"}[1m]))", "legendFormat": "requests/s", "refId": "A" }]
+        }
+      ]
+    }

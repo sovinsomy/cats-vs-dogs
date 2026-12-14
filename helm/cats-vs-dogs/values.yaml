@@ -1,0 +1,23 @@
+replicaCount: 2
+
+image:
+  repository: sovinsomy/cats-vs-dogs
+  tag: v2
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+config:
+  appTitle: "Cats vs Dogs (Helm v1)"
+  themeColor: "#ffffff"
+  appEnv: "helm"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi

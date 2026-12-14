@@ -1,0 +1,116 @@
+# Q2a: CI/CD pipeline - build -> test -> publish image -> deploy to Kubernetes
+name: CI-CD Pipeline
+
+on:
+  push:
+    branches: [main]          # triggers automatically on every push to main
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/sovinsomy/cats-vs-dogs
+  TAG: v3.${{ github.run_number }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies and build application
+        run: |
+          npm ci
+          npm run build
+      - name: Build Docker image
+        run: docker build --build-arg APP_VERSION=${{ env.TAG }} -t $IMAGE:${{ env.TAG }} -t $IMAGE:latest .
+      - name: Save image for later stages
+        run: docker save $IMAGE:${{ env.TAG }} $IMAGE:latest -o image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+
+  test:
+    name: Test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Unit tests
+        run: |
+          npm ci
+          npm test
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - name: Container smoke test
+        run: |
+          docker load -i image.tar
+          docker run -d --name smoke -p 3000:3000 $IMAGE:${{ env.TAG }}
+          sleep 5
+          curl -sf http://localhost:3000/health
+          docker rm -f smoke
+
+  publish:
+    name: Publish image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image
+        run: |
+          docker load -i image.tar
+          docker push $IMAGE:${{ env.TAG }}
+          docker push $IMAGE:latest
+
+  deploy:
+    name: Deploy to Kubernetes
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Kubernetes cluster (kind)
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: cicd
+      - name: Pull published image from registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker pull $IMAGE:${{ env.TAG }}
+          kind load docker-image $IMAGE:${{ env.TAG }} --name cicd
+      - name: Deploy (rolling update to new image)
+        run: |
+          kubectl apply -f k8s/q1a/deployment.yaml -f k8s/q1a/service.yaml
+          kubectl set image deployment/cats-vs-dogs cats-vs-dogs=$IMAGE:${{ env.TAG }}
+          kubectl patch deployment cats-vs-dogs -p '{"spec":{"template":{"spec":{"containers":[{"name":"cats-vs-dogs","imagePullPolicy":"IfNotPresent"}]}}}}'
+          kubectl rollout status deployment/cats-vs-dogs --timeout=180s
+      - name: Verify the updated application is running
+        run: |
+          kubectl get deployments,pods,svc -o wide
+          kubectl describe deployment cats-vs-dogs | grep -i image
+          kubectl port-forward svc/cats-vs-dogs 8080:80 &
+          sleep 5
+          curl -s http://localhost:8080/health
+          curl -s http://localhost:8080/ | grep -o "Version: <b>[^<]*"

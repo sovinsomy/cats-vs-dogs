@@ -1,0 +1,30 @@
+# Scheduled maintenance task: every 2 minutes check app health and clean up old temp data
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cats-vs-dogs-cleanup
+spec:
+  schedule: "*/2 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: cleanup
+              image: busybox:1.36
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  echo "[$(date)] Maintenance started"
+                  mkdir -p /tmp/cache && touch /tmp/cache/old-session-1 /tmp/cache/old-session-2
+                  echo "Removing temporary files: $(ls /tmp/cache | wc -l) found"
+                  rm -rf /tmp/cache/*
+                  wget -qO- http://cats-vs-dogs/health && echo
+                  echo "[$(date)] Maintenance completed"
+              resources:
+                requests: { cpu: 20m, memory: 16Mi }
+                limits: { cpu: 50m, memory: 32Mi }
