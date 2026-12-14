@@ -50,7 +50,7 @@ function createApp(store) {
 </style></head>
 <body>
  <h1>${config.title}</h1>
- <p>Which do you prefer?</p>
+ <p>Which do you prefer? Cast your vote below.</p>
  <form method="post" action="/vote/cats" style="display:inline"><button>Cats</button></form>
  <form method="post" action="/vote/dogs" style="display:inline"><button>Dogs</button></form>
  <h2>Results</h2>
