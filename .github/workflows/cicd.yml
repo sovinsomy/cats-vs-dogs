@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE: ghcr.io/sovinsomy/cats-vs-dogs
+  IMAGE: ghcr.io/sovinsomy/cats-vs-dogs-app
   TAG: v3.${{ github.run_number }}
 
 jobs:
@@ -25,7 +25,7 @@ jobs:
           npm ci
           npm run build
       - name: Build Docker image
-        run: docker build --build-arg APP_VERSION=${{ env.TAG }} -t $IMAGE:${{ env.TAG }} -t $IMAGE:latest .
+        run: docker build --label org.opencontainers.image.source=https://github.com/${{ github.repository }} --build-arg APP_VERSION=${{ env.TAG }} -t $IMAGE:${{ env.TAG }} -t $IMAGE:latest .
       - name: Save image for later stages
         run: docker save $IMAGE:${{ env.TAG }} $IMAGE:latest -o image.tar
       - uses: actions/upload-artifact@v4
