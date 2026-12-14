@@ -39,6 +39,8 @@ function createApp(store) {
 
   app.get('/', async (req, res) => {
     const r = await store.results();
+    const total = r.cats + r.dogs;
+    const pct = (n) => (total === 0 ? 0 : Math.round((n * 100) / total));
     res.send(`<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>${config.title}</title>
 <style>
@@ -52,7 +54,7 @@ function createApp(store) {
  <form method="post" action="/vote/cats" style="display:inline"><button>Cats</button></form>
  <form method="post" action="/vote/dogs" style="display:inline"><button>Dogs</button></form>
  <h2>Results</h2>
- <p>Cats: ${r.cats} &nbsp; | &nbsp; Dogs: ${r.dogs}</p>
+ <p>Cats: ${r.cats} (${pct(r.cats)}%) &nbsp; | &nbsp; Dogs: ${r.dogs} (${pct(r.dogs)}%) &nbsp; | &nbsp; Total: ${total}</p>
  <div class="meta">Version: <b>${config.version}</b> &nbsp; | &nbsp; Served by pod: <b>${os.hostname()}</b>
  &nbsp; | &nbsp; Environment: <b>${config.environment}</b> &nbsp; | &nbsp; Storage: <b>${store.kind}</b></div>
 </body></html>`);
